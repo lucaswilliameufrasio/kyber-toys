@@ -1,0 +1,15 @@
+**
+!package.json
+!package-lock.json
+!packages/
+!packages/probe/
+!packages/probe/package.json
+!apps/
+!apps/web/
+!apps/web/package.json
+!apps/web/tsconfig.json
+!apps/web/vite.config.ts
+!apps/web/src/
+!apps/web/src/**
+!apps/web/static/
+!apps/web/static/**

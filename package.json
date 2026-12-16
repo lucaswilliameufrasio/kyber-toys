@@ -10,7 +10,12 @@
   "scripts": {
     "test": "npm run smoke",
     "typecheck": "npm run typecheck -w probe",
-    "smoke": "npm run smoke -w probe"
+    "smoke": "npm run smoke -w probe",
+    "build": "npm run build -w web",
+    "check": "npm run check -w web",
+    "dev": "npm run dev -w web",
+    "seed": "npm run seed -w web --",
+    "reset": "npm run reset -w web --"
   },
   "repository": {
     "type": "git",
@@ -26,6 +31,7 @@
   "homepage": "https://github.com/lucaswilliameufrasio/kyber-toys#readme",
   "private": true,
   "workspaces": [
-    "packages/probe"
+    "packages/probe",
+    "apps/web"
   ]
 }

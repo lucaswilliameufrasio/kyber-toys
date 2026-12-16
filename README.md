@@ -1,6 +1,6 @@
 # Kyber Toys
 
-Five independent toy projects exploring [Kyber](https://github.com/reylosql/kyber), a PostgreSQL extension for live SQL. Unofficial, MIT licensed. **Phase 0:** the TypeScript integration probe is the first runnable example. The five interfaces are planned.
+Five independent toy projects exploring [Kyber](https://github.com/reylosql/kyber), a PostgreSQL extension for live SQL. Unofficial, MIT licensed. The five live datasets share a SvelteKit server. **Radar** and **Pregão** have working pages; the other three expose typed live streams and their layouts are documented in [visual directions](docs/visual-directions.md).
 
 | Toy | What changes on screen | SQL experiment |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Five independent toy projects exploring [Kyber](https://github.com/reylosql/kybe
 | [Formigueiro](https://github.com/lucaswilliameufrasio/kyber-toys/issues/5) | Residents work and trade | Multi-table views driven by persisted ticks |
 | [SQL Arcade](https://github.com/lucaswilliameufrasio/kyber-toys/issues/6) | A query result evolves as data changes | Isolated read-only datasets and refusal messages |
 
-## Run the probe
+## Run the five live streams
 
 Install [mise](https://mise.jdx.dev/) and Docker Compose. Run from the repository root with `DATABASE_URL` unset. [mise.toml](mise.toml) pins Node.js 26.15.0 LTS and npm 12.2.3. The disposable database listens only on loopback at port 55482.
 
@@ -19,6 +19,24 @@ mise trust
 mise install
 docker compose up -d --build --wait
 mise exec -- npm ci
+mise exec -- node tests/streams.mjs
+```
+
+Open the built interface at [http://127.0.0.1:55483/](http://127.0.0.1:55483/). The [Radar timeline](http://127.0.0.1:55483/radar) shows which files agents claim; **Mover Lin** moves one simulated agent and every open page updates. The [Pregão terminal](http://127.0.0.1:55483/pregao) combines a candle chart, order book, order ticket, trade tape and account balances. Orders are fictional simulated limit orders in cents. The other three toys currently expose API streams only; their navigation entries are marked **API**.
+
+Each `/api/<toy>` endpoint sends a snapshot followed by live changes. Open `curl -N http://127.0.0.1:55483/api/radar` in another terminal and run the stream test again to see the updates. The test changes one seeded value per toy and restores it. Stop curl with Ctrl+C.
+
+If upgrading an older disposable database, reseed **only** the changed sample fixtures: `docker compose exec web node src/cli.ts seed radar,pregao`. Pregão now includes accounts, trades and 60 seeded one-minute candle bars; the latest bar is updated by each fill. That command discards previous sample rows in those two schemas.
+
+Startup initializes missing schemas only. To empty Radar and then restore its fixtures, run `docker compose exec web node src/cli.ts reset radar` then `docker compose exec web node src/cli.ts seed radar`. Reconnect any open streams for that toy. See the [API and dataset guide](apps/web/README.md) for all five routes.
+
+## Local checks and standalone probe
+
+For the probe alone, start just `docker compose up -d --build --wait db` and install dependencies as above.
+
+```sh
+mise exec -- npm run check
+mise exec -- npm run build
 mise exec -- npm run typecheck
 mise exec -- npm run smoke
 docker compose down -v
@@ -28,7 +46,7 @@ The probe watches `count` and `sum` on a uniquely named table. Expect `(0, 0)` a
 
 ## Design notes
 
-The [database build](db/Dockerfile) pins the PostgreSQL 19.0 Alpine image by digest and Kyber 0.1.1 source by SHA-256. PostgreSQL 19 enables logical decoding on demand. The Compose project `kyber-toys-pg19` uses fresh storage; stop the old lab before starting this one and never mount a PostgreSQL 18 data directory into 19.
+The [database build](db/Dockerfile) pins the PostgreSQL 19.0 Alpine image by digest and Kyber 0.1.1 source by SHA-256. PostgreSQL 19 enables logical decoding on demand. The Compose project `kyber-toys-pg19` uses fresh storage; stop the old lab before starting this one and never mount a PostgreSQL 18 data directory into 19. The SvelteKit pages use custom components over the graphite tokens in [app.css](apps/web/src/app.css), with no UI kit or external fonts; see the [chosen directions](docs/visual-directions.md).
 
 The [TypeScript driver](https://github.com/reylosql/kyber/blob/v0.1.1/kybersql/src/live.ts) handles subscriptions, decoding and resynchronization. Keep it on the server. The only open upstream issue found on 2026-12-16 was about [Drizzle v1](https://github.com/reylosql/kyber/issues/126); this probe uses the driver directly.
 
