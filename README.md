@@ -12,13 +12,15 @@ Five independent toy projects exploring [Kyber](https://github.com/reylosql/kybe
 
 ## Run the probe
 
-Use Node.js 26, npm and Docker Compose. Run from the repository root with `DATABASE_URL` unset. The disposable database listens only on loopback at port 55482.
+Install [mise](https://mise.jdx.dev/) and Docker Compose. Run from the repository root with `DATABASE_URL` unset. [mise.toml](mise.toml) pins Node.js 26.15.0 LTS and npm 12.2.3. The disposable database listens only on loopback at port 55482.
 
 ```sh
-docker compose up -d --wait
-npm ci
-npm run typecheck
-npm run smoke
+mise trust
+mise install
+docker compose up -d --build --wait
+mise exec -- npm ci
+mise exec -- npm run typecheck
+mise exec -- npm run smoke
 docker compose down -v
 ```
 
@@ -26,7 +28,9 @@ The probe watches `count` and `sum` on a uniquely named table. Expect `(0, 0)` a
 
 ## Design notes
 
-The pinned image runs PostgreSQL 18.7 and Kyber 0.1.1 with logical WAL. The [TypeScript driver](https://github.com/reylosql/kyber/blob/v0.1.1/kybersql/src/live.ts) handles subscriptions, decoding and resynchronization. Keep it on the server. The only open upstream issue found on 2026-12-16 was about [Drizzle v1](https://github.com/reylosql/kyber/issues/126); this probe uses the driver directly.
+The [database build](db/Dockerfile) pins the PostgreSQL 19.0 Alpine image by digest and Kyber 0.1.1 source by SHA-256. PostgreSQL 19 enables logical decoding on demand. The Compose project `kyber-toys-pg19` uses fresh storage; stop the old lab before starting this one and never mount a PostgreSQL 18 data directory into 19.
+
+The [TypeScript driver](https://github.com/reylosql/kyber/blob/v0.1.1/kybersql/src/live.ts) handles subscriptions, decoding and resynchronization. Keep it on the server. The only open upstream issue found on 2026-12-16 was about [Drizzle v1](https://github.com/reylosql/kyber/issues/126); this probe uses the driver directly.
 
 Live results describe **current state**. The [whitepaper](https://kybersql.com/whitepaper) explains why several commits may appear as one transition. Persist a separate history for trades or agent actions. In a local check `SELECT now()` was refused on first delivery (`0A000`): update a tick column instead of expecting the passage of time to invalidate a query.
 

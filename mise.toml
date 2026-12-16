@@ -1,0 +1,4 @@
+[tools]
+# Resolve npm before the older copy bundled with Node.
+"npm:npm" = "12.2.3"
+node = "26.15.0"
