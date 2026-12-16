@@ -5,15 +5,15 @@ import { postgres } from "kybersql";
 const sql = postgres("postgres://postgres:local-demo@127.0.0.1:55482/lab");
 const api = "http://127.0.0.1:55483/api";
 const cases = [
-  ["radar", "toys_radar.claims", "id=1", "path", "test/stream.ts",
+  ["radar", "radar", "toys_radar.claims", "id=1", "path", "test/stream.ts",
     rows => rows.some(row => row.path === "test/stream.ts")],
-  ["pregao", "toys_pregao.orders", "id=1", "filled", 3,
+  ["pregao", "pregao", "toys_pregao.orders", "id=1", "filled", 3,
     rows => rows.some(row => row.price === 100 && row.remaining === 12)],
-  ["fronteiras", "toys_fronteiras.tiles", "x=0 and y=0", "owner", "west",
-    rows => rows.some(row => row.x === 0 && row.y === 0 && row.owner === "west")],
-  ["formigueiro", "toys_formigueiro.world", "id=1", "tick", 13,
+  ["fronteiras", "fronteiras?role=north&xMin=0&yMin=0&xMax=6&yMax=4", "toys_fronteiras.tiles", "x=0 and y=0", "terrain", "hill",
+    rows => rows.some(row => row.x === 0 && row.y === 0 && row.terrain === "hill")],
+  ["formigueiro", "formigueiro", "toys_formigueiro.world", "id=1", "tick", 13,
     rows => rows.length > 0 && rows.every(row => row.tick === 13)],
-  ["sql-arcade", "toys_sql_arcade.scores", "id=1", "points", 300,
+  ["sql-arcade", "sql-arcade", "toys_sql_arcade.scores", "id=1", "points", 300,
     rows => rows[0]?.player === "ada" && rows[0].total === 480],
 ];
 
@@ -34,10 +34,10 @@ async function* events(response) {
   }
 }
 
-async function check([toy, table, where, column, value, matches]) {
+async function check([toy, path, table, where, column, value, matches]) {
   const controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
-  const stream = events(await fetch(`${api}/${toy}`, { signal }));
+  const stream = events(await fetch(`${api}/${path}`, { signal }));
   try {
     const { value: snapshot } = await stream.next();
     assert.equal(snapshot.toy, toy);

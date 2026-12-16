@@ -13,15 +13,35 @@ export class LiveResource<Row> {
 	error = $state<string | null>(null);
 	updates = $state(0);
 
+	#endpoint: string;
 	#toy: string;
 	#onUpdate: ((kind: LiveUpdate) => void) | undefined;
 	#source: EventSource | null = null;
 	#retry: ReturnType<typeof setTimeout> | null = null;
 	#active = false;
 
-	constructor(toy: string, onUpdate?: (kind: LiveUpdate) => void) {
-		this.#toy = toy;
+	constructor(endpoint: string, onUpdate?: (kind: LiveUpdate) => void) {
+		this.#endpoint = endpoint;
+		this.#toy = endpoint.split("?")[0];
 		this.#onUpdate = onUpdate;
+	}
+
+	setEndpoint(endpoint: string): void {
+		if (endpoint === this.#endpoint) {
+			return;
+		}
+		this.#endpoint = endpoint;
+		this.#toy = endpoint.split("?")[0];
+		if (!this.#active) {
+			return;
+		}
+		this.#clearRetry();
+		this.#closeSource();
+		this.rows = [];
+		this.error = null;
+		this.updates = 0;
+		this.status = "connecting";
+		untrack(() => this.#open());
 	}
 
 	connect(): void {
@@ -56,7 +76,7 @@ export class LiveResource<Row> {
 		if (this.status === "reconnecting") {
 			this.error = null;
 		}
-		const source = new EventSource(`/api/${this.#toy}`);
+		const source = new EventSource(`/api/${this.#endpoint}`);
 		this.#source = source;
 
 		const accept = (event: Event) => {

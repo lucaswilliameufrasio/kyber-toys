@@ -1,6 +1,8 @@
 import type { LiveQuery, Sql, WatchOptions } from "kybersql";
 import { TOY_NAMES, type ToyName } from "../sse.ts";
+import * as colony from "./colony.ts";
 import * as market from "./market.ts";
+import * as frontier from "./fronteiras.ts";
 
 export interface RadarRow {
 	path: string;
@@ -27,12 +29,15 @@ export interface FronteirasRow {
 
 export interface FormigueiroRow {
 	tick: number;
+	seed: number;
 	id: number;
 	name: string;
 	role: string;
 	food: number;
+	coins: number;
 	trades: number;
 	traded: number;
+	volume: number;
 }
 
 export interface SqlArcadeRow {
@@ -155,26 +160,14 @@ export const TOYS = {
 	fronteiras: {
 		name: "fronteiras",
 		schema: "toys_fronteiras",
-		createStatements: [
-			`create table toys_fronteiras.tiles (
-				x integer not null,
-				y integer not null,
-				owner text not null,
-				terrain text not null,
-				primary key (x, y)
-			)`
-		],
-		seedStatements: [
-			`insert into toys_fronteiras.tiles (x, y, owner, terrain) values
-				(0, 0, 'north', 'forest'), (1, 0, 'north', 'forest'), (2, 0, 'south', 'hill'),
-				(0, 1, 'north', 'field'), (1, 1, 'south', 'field'), (2, 1, 'south', 'hill'),
-				(0, 2, 'north', 'field'), (1, 2, 'south', 'field'), (2, 2, 'south', 'forest'),
-				(3, 0, 'east', 'forest'), (3, 1, 'east', 'field')`
-		],
+		createStatements: frontier.fronteirasCreateStatements,
+		seedStatements: frontier.fronteirasSeedStatements,
 		key: (row) => `${row.x},${row.y}`,
 		watch(sql, options, url) {
 			const { xMin, yMin, xMax, yMax } = parseViewport(url);
-			return sql<FronteirasRow[]>`
+			const role = frontier.frontierRoleFromParam(url.searchParams.get("role"));
+			const scoped = sql.as({ role: frontier.frontierDbRole(role) });
+			return scoped<FronteirasRow[]>`
 				select x, y, owner, terrain
 				from toys_fronteiras.tiles
 				where x between ${xMin} and ${xMax}
@@ -186,50 +179,25 @@ export const TOYS = {
 	formigueiro: {
 		name: "formigueiro",
 		schema: "toys_formigueiro",
-		createStatements: [
-			`create table toys_formigueiro.world (
-				id integer primary key check (id = 1),
-				tick integer not null
-			)`,
-			`create table toys_formigueiro.residents (
-				id integer primary key,
-				name text not null,
-				role text not null,
-				food integer not null
-			)`,
-			`create table toys_formigueiro.trades (
-				id integer primary key,
-				resident_id integer not null references toys_formigueiro.residents(id) on delete cascade,
-				item text not null,
-				quantity integer not null,
-				price integer not null
-			)`
-		],
-		seedStatements: [
-			`insert into toys_formigueiro.world (id, tick) values (1, 12)`,
-			`insert into toys_formigueiro.residents (id, name, role, food) values
-				(1, 'Amber', 'forager', 18),
-				(2, 'Bark', 'builder', 9),
-				(3, 'Cinder', 'trader', 24)`,
-			`insert into toys_formigueiro.trades (id, resident_id, item, quantity, price) values
-				(1, 1, 'seeds', 4, 6),
-				(2, 2, 'sap', 2, 5),
-				(3, 3, 'berries', 3, 9)`
-		],
+		createStatements: colony.formigueiroCreateStatements,
+		seedStatements: colony.formigueiroSeedStatements,
 		key: (row) => String(row.id),
 		watch(sql, options) {
 			return sql<FormigueiroRow[]>`
 				select w.tick,
+					w.seed,
 					r.id,
 					r.name,
 					r.role,
 					r.food,
+					r.coins,
 					count(t.id)::int as trades,
-					coalesce(sum(t.quantity), 0)::int as traded
+					coalesce(sum(t.quantity), 0)::int as traded,
+					coalesce(sum(t.quantity * t.price), 0)::int as volume
 				from toys_formigueiro.world w
 				cross join toys_formigueiro.residents r
 				left join toys_formigueiro.trades t on t.resident_id = r.id
-				group by w.tick, r.id
+				group by w.tick, w.seed, r.id
 				order by r.id
 			`.watch(options);
 		}

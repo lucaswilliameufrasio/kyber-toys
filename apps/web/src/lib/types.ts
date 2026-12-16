@@ -17,6 +17,69 @@ export interface PregaoRow {
 	orders: number;
 }
 
+export type FrontierRole = "north" | "south" | "east";
+export type FrontierOwner = FrontierRole | "neutral";
+export type FrontierTerrain = "forest" | "field" | "hill" | "water";
+
+export interface FrontierTileRow {
+	x: number;
+	y: number;
+	owner: FrontierOwner;
+	terrain: FrontierTerrain;
+}
+
+export interface FrontierRankingRow {
+	owner: FrontierOwner;
+	tiles: number;
+}
+
+export type TownRole = "forager" | "builder" | "trader";
+export type TownEventKind = "job" | "trade";
+
+export interface FormigueiroRow {
+	tick: number;
+	seed: number;
+	id: number;
+	name: string;
+	role: TownRole;
+	food: number;
+	coins: number;
+	trades: number;
+	traded: number;
+	volume: number;
+}
+
+export interface TownFeedEvent {
+	id: number;
+	tick: number;
+	kind: TownEventKind;
+	residentId: number;
+	resident: string;
+	residentRole: TownRole;
+	buyerId: number | null;
+	buyer: string | null;
+	item: string | null;
+	quantity: number | null;
+	price: number | null;
+	foodDelta: number;
+	coinsDelta: number;
+}
+
+export interface ReplayBalance {
+	id: number;
+	name: string;
+	food: number;
+	coins: number;
+}
+
+export interface ReplayResult {
+	seed: number;
+	ticks: number;
+	matches: boolean;
+	expected: ReplayBalance[];
+	actual: ReplayBalance[];
+}
+
 export interface MarketAccount {
 	trader: Trader;
 	cash: number;

@@ -21,18 +21,20 @@
 			ready: true
 		},
 		{
+			href: "/fronteiras",
 			name: "Fronteiras",
-			tag: "API SSE",
-			description: "Territórios vizinhos mudam de dono em um mapa ao vivo.",
-			fact: "Mapa de regiões",
-			ready: false
+			tag: "Ao vivo",
+			description: "Expanda território para tiles vizinhos, com classificação ao vivo e visão filtrada por RLS.",
+			fact: "Mapa com visibilidade por papel",
+			ready: true
 		},
 		{
+			href: "/formigueiro",
 			name: "Formigueiro",
-			tag: "API SSE",
-			description: "Moradores trabalham e negociam a cada tick persistido do formigueiro.",
-			fact: "Simulação por ticks",
-			ready: false
+			tag: "Ao vivo",
+			description: "Avance ticks determinísticos, siga rotas de troca e compare o estado derivado com o replay do seed.",
+			fact: "Palco e feed de eventos",
+			ready: true
 		},
 		{
 			name: "SQL Arcade",
@@ -50,7 +52,7 @@
 		<h1>SQL ao vivo, um brinquedo de cada vez.</h1>
 		<p class="sub">
 			Cinco experimentos independentes para entender resultados que se atualizam sem pedir de novo.
-			Escolha uma tela pronta ou explore as APIs das próximas.
+			Quatro telas estão prontas; o SQL Arcade já expõe seu stream ao vivo.
 		</p>
 	</section>
 

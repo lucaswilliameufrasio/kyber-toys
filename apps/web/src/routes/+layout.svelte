@@ -7,8 +7,8 @@
 	const toys = [
 		{ href: "/radar", label: "Radar", ready: true },
 		{ href: "/pregao", label: "Pregão", ready: true },
-		{ href: "/api/fronteiras", label: "Fronteiras", ready: false },
-		{ href: "/api/formigueiro", label: "Formigueiro", ready: false },
+		{ href: "/fronteiras", label: "Fronteiras", ready: true },
+		{ href: "/formigueiro", label: "Formigueiro", ready: true },
 		{ href: "/api/sql-arcade", label: "SQL Arcade", ready: false }
 	];
 </script>

@@ -1,24 +1,30 @@
 # Kyber Toys web app
 
 SvelteKit app (Node adapter) with typed Server-Sent Events for five toy datasets
-and two working pages: **Radar** and **Pregão**. The other three toys expose API
-streams only. Kyber live queries run on the server with `kybersql@0.1.1`.
+and four working pages: **Radar**, **Pregão**, **Fronteiras** and **Formigueiro**.
+**SQL Arcade** exposes its API stream only. Kyber live queries run on the server
+with `kybersql@0.1.1`.
 
 ## Pages
 
 | Route | Composition |
 | --- | --- |
-| `/` | Index linking the two pages and marking the other APIs |
+| `/` | Index linking the four pages and marking the remaining API |
 | `/radar` | Agent-lane timeline with file blocks, conflict list, selected-file readout, a **Mover Lin** action and SQL panel |
 | `/pregao` | Trading terminal: 1/5/15-minute candles, order-book ladder, limit-order ticket, trade tape, depth and volume panels |
+| `/fronteiras` | Live stage map with terrain tiles, RLS-filtered role view, legal neutral neighbors, fixed inspector, ranking and viewport switch |
+| `/formigueiro` | Live stage settlement with resident nodes, trade routes, derived totals, separate event feed, tick controls and replay check |
 
 The pages are built with small custom Svelte components over the graphite tokens in
 `src/app.css`; there is no UI kit or external font. `src/lib/live.svelte.ts` wraps
 `EventSource` for the browser: it replaces state with each full snapshot/change,
-reports connection status, and retries after an interruption. Pregão reloads its
+reports connection status, retries after an interruption, and can switch endpoint
+query parameters when Fronteiras changes role or viewport. Pregão reloads its
 accounts, trades and candles from `GET /api/pregao/orders` after live book changes
-and after an order submission. The chosen compositions and the truthful limits of
-the fixture data are recorded in [visual directions](../../docs/visual-directions.md).
+and after an order submission. Formigueiro reloads its append-only feed from
+`GET /api/formigueiro/feed` after live changes and tick submissions. The chosen
+compositions and the truthful limits of the fixture data are recorded in
+[visual directions](../../docs/visual-directions.md).
 
 ## Endpoints
 
@@ -28,8 +34,8 @@ Each toy has its own schema and one `GET` route returning an SSE stream:
 | --- | --- | --- | --- |
 | Radar | `/api/radar` | `toys_radar.claims` | Claims and conflicts grouped by file path |
 | Pregão | `/api/pregao` | `toys_pregao.orders` | Open orders grouped by side and price |
-| Fronteiras | `/api/fronteiras` | `toys_fronteiras.tiles` | Tiles in a viewport |
-| Formigueiro | `/api/formigueiro` | `toys_formigueiro.world`, `residents`, `trades` | Residents with tick, trades and traded quantity |
+| Fronteiras | `/api/fronteiras` | `toys_fronteiras.tiles` | Tiles in a viewport, filtered by role RLS |
+| Formigueiro | `/api/formigueiro` | `toys_formigueiro.world`, `residents`, `trades`, `events` | Residents with tick, seed, food, coins and trade aggregates |
 | SQL Arcade | `/api/sql-arcade` | `toys_sql_arcade.scores` | Leaderboard totals, runs and best level |
 
 Pregão also stores `toys_pregao.accounts`, `trades` and `candles`. `candles` holds
@@ -37,16 +43,37 @@ Pregão also stores `toys_pregao.accounts`, `trades` and `candles`. `candles` ho
 bar's high, low, close and volume. They are fixture data, not real market prices.
 `GET /api/pregao/orders` returns accounts, open orders, trades and candles.
 
-`/api/fronteiras` accepts optional integer query parameters `xMin`, `yMin`, `xMax`,
-`yMax` (defaults `0,0,2,2`; maximum span 21x21). Invalid values return `400` JSON.
+Fronteiras seeds a 7 × 5 terrain map and accepts optional integer query parameters
+`xMin`, `yMin`, `xMax`, `yMax` (defaults `0,0,2,2`; maximum span 21x21) plus
+`role=north|south|east` (default `north`). Invalid viewport or role values return
+`400` JSON. The live query runs through `sql.as({ role: 'frontier_<role>' })` as
+a NOLOGIN role with `SELECT` authorization; RLS policies show only tiles owned by
+that role or orthogonally adjacent to its territory. Hidden tiles produce neither
+snapshot rows nor incremental results, and the roles have no direct table write
+permission. `GET /api/fronteiras/ranking` returns global tile counts per owner,
+and `POST /api/fronteiras/expand` with `{"role":"north","x":2,"y":1}` atomically
+claims a neutral, non-water tile adjacent to that role. The conditional `UPDATE`
+allows only one winner in a simultaneous race and returns a generic `409` for
+unavailable, water, non-adjacent or hidden coordinates.
+
+Formigueiro runs a deterministic seeded colony (`src/lib/server/colony.ts`): seed
+`7` starts at tick `12` with three residents holding integer `food` and `coins`.
+Each tick picks work and a trade from the seed, tick and current balances without
+using wall time; every job and trade appends a row to `toys_formigueiro.events`,
+while resident balances and trades form the derived state. `POST /api/formigueiro/step`
+accepts `{"ticks":1}` through `10` (default `1`) under an advisory transaction lock.
+`GET /api/formigueiro/feed?after=0` returns the newest event rows (joins resolve
+resident and buyer names); `POST /api/formigueiro/replay` replays the world seed
+from the initial fixture to the current tick and compares each final resident
+balance with the database. Replay supports 0–1000 ticks since the seed.
 
 A separate `GET /api/health` route checks `SELECT kyber.version()` and returns
 `{"status":"ready"}` or `503 {"status":"unavailable"}` for Compose readiness checks.
 
 The streams read only their own schemas. If upgrading the previous sample datasets,
-recreate **only disposable** Radar and Pregão fixtures with
-`docker compose exec web node src/cli.ts seed radar,pregao`. This discards previous
-sample rows in those schemas. The local simulator also exposes:
+recreate **only disposable** Radar, Pregão, Fronteiras and Formigueiro fixtures with
+`docker compose exec web node src/cli.ts seed radar,pregao,fronteiras,formigueiro`.
+This discards previous sample rows in those schemas. The local simulators also expose:
 
 - `POST /api/radar/step` with JSON `{}` moves Lin between two files, increments token
   and cost counters, and resolves or recreates the conflict with Ada.
@@ -55,6 +82,11 @@ sample rows in those schemas. The local simulator also exposes:
   submits a fictional limit order in cents. Crossing orders execute at the resting
   price, in price/time order, skipping self-trades, and update the latest candle bar.
   An insufficient balance returns 422.
+- Fronteiras' `GET /api/fronteiras/ranking`, `POST /api/fronteiras/expand` and role-aware
+  `GET /api/fronteiras?role=north&xMin=0&yMin=0&xMax=6&yMax=4` are described above.
+- Formigueiro's `POST /api/formigueiro/step`, `GET /api/formigueiro/feed` and
+  `POST /api/formigueiro/replay` are described above. A missing seed fixture returns
+  `409` on step/replay; invalid step counts or feed cursors return `400`.
 
 A stream request that fails before the first
 snapshot returns JSON `{ "type": "error", "toy": "...", "error": "..." }`:
@@ -76,7 +108,7 @@ one JSON object:
 
 ```text
 event: snapshot
-data: {"type":"snapshot","toy":"radar","data":[{"path":"README.md","claims":1,"conflicts":0}, ...]}
+data: {"type":"snapshot","toy":"radar","data":[{"path":"src/server.ts","claims":2,"conflicts":1,"agents":["Ada","Lin"],"tokens":13240,"cost_cents":70}, ...]}
 
 event: change
 data: {"type":"change","toy":"radar","data":[...],"changes":[{"kind":"added","row":{...},"newIndex":3,"key":"tmp/file.ts","txids":["684"]}],"txids":["684"],"resynced":false}
@@ -129,12 +161,19 @@ password `local-demo`, database `lab`); set `DATABASE_URL` to override it. No
 ```sh
 mise exec -- npm ci
 mise exec -- npm run seed -- all         # optional sample data
-mise exec -- npm run dev                 # http://localhost:5173/radar and /pregao
+mise exec -- npm run dev                 # http://localhost:5173/ (four pages plus SQL Arcade API)
 mise exec -- npm run check               # svelte-kit sync + svelte-check
 mise exec -- npm run build               # outputs apps/web/build (Node adapter)
 PORT=3000 HOST=127.0.0.1 mise exec -- node apps/web/build
 mise exec -- npm run typecheck           # probe typecheck
 ```
+
+Integration tests create temporary databases on a disposable PostgreSQL 19 +
+Kyber instance at port `55485`: `mise exec -- node tests/market.mjs`,
+`tests/fronteiras.mjs` and `tests/formigueiro.mjs`. The tests cover RLS visibility
+and hidden edits, race expansion, deterministic ticks, feed separation and replay,
+plus the market matching/rollback suite. The stream smoke test against the Compose
+lab is `mise exec -- node tests/streams.mjs`.
 
 From `apps/web` the same scripts are `npm run dev`, `npm run build`,
 `npm run check`, `npm run seed -- radar`, `npm run reset -- radar`. The root

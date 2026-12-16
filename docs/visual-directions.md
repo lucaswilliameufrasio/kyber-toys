@@ -74,3 +74,61 @@ Firefox and Playwright checks on the built Compose app cover live updates after
 refusal without balance changes, chart period switching, and 390 px layouts
 without page-level horizontal overflow. The protocol and market rollback checks
 remain separate in `tests/streams.mjs` and `tests/market.mjs`.
+
+## Live stage implementations · Fronteiras and Formigueiro
+
+After Radar and Pregão were published, the owner approved proceeding with the
+remaining T2 live-stage toys. Both pages reuse the graphite tokens, system sans
+with tabular numbers, and monospace for coordinates, SQL and metrics. The
+composition and the data-honesty rules differ by toy.
+
+### Fronteiras · T2 live stage map
+
+The stage is a 7 × 5 terrain grid built from CSS patterns and custom inline SVG
+icons (forest, fields, hill, water), not copied artwork. Ownership is carried by
+an owner-colored border and initial badge in addition to tint, so the map does
+not rely on color alone. Legal neutral neighbors get a dashed gold outline and a
+plus marker; cells outside the selected role's RLS view render as fog. A narrow
+rail holds the fixed tile inspector and global ranking, while a command bar
+switches the role (Norte, Sul, Leste) and viewport (full map or central frontier).
+The inspector separates four cases: own territory, visible neighboring enemy
+territory, neutral land, and unclaimable water. The SQL panel explains the
+`sql.as({ role })` identity and RLS policy.
+
+The earlier [Wesnoth terrain reference](https://www.wesnoth.org/start/1.18/images/start-4.jpg)
+informed the continuous land/water separation only. The honest limit is that
+visibility means own tiles plus orthogonally adjacent tiles; the map does not
+claim to store realistic terrain generation or history. Expansion is one
+conditional `UPDATE` on a neutral, non-water neighbor, so a race has one winner.
+The ranking is a separate global count; hidden tile positions never appear in
+the role stream, including hidden edit tests.
+
+### Formigueiro · T2 live stage settlement
+
+The stage places three resident nodes over a subtle settlement grid, connected
+by curved routes. Recent trade routes are highlighted as dashed gold lines.
+Selecting a resident outlines that node, dims the others, hides unrelated routes
+and filters the feed; the inspector shows that resident's derived stock, money
+and sales totals. A separate feed rail shows append-only tick-badged events
+(job or trade) with resident names and amounts. The command bar advances one or
+five ticks and runs a replay check. A stats strip shows population, food, coins
+and tick; the SQL panel shows the join/aggregate query and notes that feed rows
+come from a separate table.
+
+The earlier [OpenTTD settlement reference](https://www.openttd.org/screenshots/1.9-alexthedacian_1.png)
+informed routes connecting production sites and hiding unrelated traffic while
+inspecting. No sprites or artwork were reused. The town uses seed `7` starting at
+tick `12`, integer food/coins and deterministic job/trade choices from seed, tick
+and balances; it does not use wall time. Replay compares final balances for the
+current seed and elapsed ticks, and detects an out-of-band balance change.
+
+### Checks
+
+Playwright checks at 1440 px and 390 px cover no page-level horizontal overflow.
+Fronteiras checks cover role-switch RLS counts, viewport change, selecting a legal
+neighbor, expansion updating map and ranking live, and the SQL panel. Formigueiro
+checks cover resident selection filtering unrelated routes/feed, advancing five
+ticks updating derived totals and feed, and replay matching final balances.
+Automated suites cover RLS hidden snapshots/edits, race expansion and rank,
+deterministic pure replay, invalid tick counts, feed separation, concurrent step
+serialization, and the existing market/stream checks.
