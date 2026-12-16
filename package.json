@@ -1,0 +1,26 @@
+{
+  "name": "kyber-toys",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "npm run smoke",
+    "typecheck": "npm run typecheck -w probe",
+    "smoke": "npm run smoke -w probe"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lucaswilliameufrasio/kyber-toys.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/lucaswilliameufrasio/kyber-toys/issues"
+  },
+  "homepage": "https://github.com/lucaswilliameufrasio/kyber-toys#readme",
+  "private": true,
+  "workspaces": [
+    "packages/probe"
+  ]
+}

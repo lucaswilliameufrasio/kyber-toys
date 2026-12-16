@@ -1,0 +1,33 @@
+# Kyber Toys
+
+Five independent toy projects exploring [Kyber](https://github.com/reylosql/kyber), a PostgreSQL extension for live SQL. Unofficial, MIT licensed. **Phase 0:** the TypeScript integration probe is the first runnable example. The five interfaces are planned.
+
+| Toy | What changes on screen | SQL experiment |
+| --- | --- | --- |
+| [Radar](https://github.com/lucaswilliameufrasio/kyber-toys/issues/2) | Two simulated agents claim the same file | Grouping and conflict counts |
+| [Pregão](https://github.com/lucaswilliameufrasio/kyber-toys/issues/3) | Orders fill and price levels disappear | Ordered aggregates |
+| [Fronteiras](https://github.com/lucaswilliameufrasio/kyber-toys/issues/4) | Adjacent tiles change owners | Viewport filters and row-level security |
+| [Formigueiro](https://github.com/lucaswilliameufrasio/kyber-toys/issues/5) | Residents work and trade | Multi-table views driven by persisted ticks |
+| [SQL Arcade](https://github.com/lucaswilliameufrasio/kyber-toys/issues/6) | A query result evolves as data changes | Isolated read-only datasets and refusal messages |
+
+## Run the probe
+
+Use Node.js 26, npm and Docker Compose. Run from the repository root with `DATABASE_URL` unset. The disposable database listens only on loopback at port 55482.
+
+```sh
+docker compose up -d --wait
+npm ci
+npm run typecheck
+npm run smoke
+docker compose down -v
+```
+
+The probe watches `count` and `sum` on a uniquely named table. Expect `(0, 0)` at subscription and `(1, 42)` after the transaction commits. It waits for the transaction ID, closes the watch and drops its own table. The last command removes the local Compose lab data. Use only a disposable database.
+
+## Design notes
+
+The pinned image runs PostgreSQL 18.7 and Kyber 0.1.1 with logical WAL. The [TypeScript driver](https://github.com/reylosql/kyber/blob/v0.1.1/kybersql/src/live.ts) handles subscriptions, decoding and resynchronization. Keep it on the server. The only open upstream issue found on 2026-12-16 was about [Drizzle v1](https://github.com/reylosql/kyber/issues/126); this probe uses the driver directly.
+
+Live results describe **current state**. The [whitepaper](https://kybersql.com/whitepaper) explains why several commits may appear as one transition. Persist a separate history for trades or agent actions. In a local check `SELECT now()` was refused on first delivery (`0A000`): update a tick column instead of expecting the passage of time to invalidate a query.
+
+See the [milestones](https://github.com/lucaswilliameufrasio/kyber-toys/milestones) and [Formicarium](https://github.com/lucaswilliameufrasio/formicarium), the separate Rust simulation and benchmark project.
