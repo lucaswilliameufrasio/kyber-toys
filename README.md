@@ -1,14 +1,14 @@
 # Kyber Toys
 
-Five independent toy projects exploring [Kyber](https://github.com/reylosql/kyber), a PostgreSQL extension for live SQL. Unofficial, MIT licensed. The five live datasets share a SvelteKit server. **Radar**, **Pregão**, **Fronteiras** and **Formigueiro** have working pages; **SQL Arcade** currently exposes its typed live stream and its planned layout is documented in [visual directions](docs/visual-directions.md).
+Five independent toy projects exploring [Kyber](https://github.com/reylosql/kyber), a PostgreSQL extension for live SQL. Unofficial, MIT licensed. The five live datasets share a SvelteKit server, and all five pages are working. Start with the [reproducible five-toy tour](docs/tour.md), or see the [visual directions](docs/visual-directions.md).
 
-| Toy | What changes on screen | SQL experiment |
-| --- | --- | --- |
-| [Radar](https://github.com/lucaswilliameufrasio/kyber-toys/issues/2) | Two simulated agents claim the same file | Grouping and conflict counts |
-| [Pregão](https://github.com/lucaswilliameufrasio/kyber-toys/issues/3) | Orders fill and price levels disappear | Ordered aggregates |
-| [Fronteiras](https://github.com/lucaswilliameufrasio/kyber-toys/issues/4) | Adjacent tiles change owners | Viewport filters and row-level security |
-| [Formigueiro](https://github.com/lucaswilliameufrasio/kyber-toys/issues/5) | Residents work and trade | Multi-table views driven by persisted ticks |
-| [SQL Arcade](https://github.com/lucaswilliameufrasio/kyber-toys/issues/6) | A query result evolves as data changes | Isolated read-only datasets and refusal messages |
+| Toy | Demo local | What changes on screen | SQL experiment |
+| --- | --- | --- | --- |
+| [Radar](https://github.com/lucaswilliameufrasio/kyber-toys/issues/2) | [`/radar`](http://127.0.0.1:55483/radar) | Two simulated agents claim the same file | Grouping and conflict counts |
+| [Pregão](https://github.com/lucaswilliameufrasio/kyber-toys/issues/3) | [`/pregao`](http://127.0.0.1:55483/pregao) | Orders fill and price levels disappear | Ordered aggregates |
+| [Fronteiras](https://github.com/lucaswilliameufrasio/kyber-toys/issues/4) | [`/fronteiras`](http://127.0.0.1:55483/fronteiras) | Adjacent tiles change owners | Viewport filters and row-level security |
+| [Formigueiro](https://github.com/lucaswilliameufrasio/kyber-toys/issues/5) | [`/formigueiro`](http://127.0.0.1:55483/formigueiro) | Residents work and trade | Multi-table views driven by persisted ticks |
+| [SQL Arcade](https://github.com/lucaswilliameufrasio/kyber-toys/issues/6) | [`/sql-arcade`](http://127.0.0.1:55483/sql-arcade) | A query result evolves as data changes | Disposable read-only sandboxes and explained refusals |
 
 ## Run the five live streams
 
@@ -22,7 +22,7 @@ mise exec -- npm ci
 mise exec -- node tests/streams.mjs
 ```
 
-Open the built interface at [http://127.0.0.1:55483/](http://127.0.0.1:55483/). The [Radar timeline](http://127.0.0.1:55483/radar) shows which files agents claim; **Mover Lin** moves one simulated agent and every open page updates. The [Pregão terminal](http://127.0.0.1:55483/pregao) combines a candle chart, order book, order ticket, trade tape and account balances. Orders are fictional simulated limit orders in cents. The [Fronteiras map](http://127.0.0.1:55483/fronteiras) renders terrain, ownership, legal neutral neighbors and a ranking; switch between **Norte**, **Sul** and **Leste** to see PostgreSQL row-level security change the snapshot and live deltas. Neutral adjacent tiles can be claimed, and simultaneous claims have a single winner. The [Formigueiro stage](http://127.0.0.1:55483/formigueiro) shows three residents, trade routes, derived population and money totals, a separate append-only event feed, deterministic tick controls and a replay check against the seed. **SQL Arcade** currently exposes its API stream only; its navigation entry is marked **API**.
+Open the built interface at [http://127.0.0.1:55483/](http://127.0.0.1:55483/). The [Radar timeline](http://127.0.0.1:55483/radar) shows which files agents claim; **Mover Lin** moves one simulated agent and every open page updates. The [Pregão terminal](http://127.0.0.1:55483/pregao) combines a candle chart, order book, order ticket, trade tape and account balances. Orders are fictional simulated limit orders in cents. The [Fronteiras map](http://127.0.0.1:55483/fronteiras) renders terrain, ownership, legal neutral neighbors and a ranking; switch between **Norte**, **Sul** and **Leste** to see PostgreSQL row-level security change the snapshot and live deltas. Neutral adjacent tiles can be claimed, and simultaneous claims have a single winner. The [Formigueiro stage](http://127.0.0.1:55483/formigueiro) shows three residents, trade routes, derived population and money totals, a separate append-only event feed, deterministic tick controls and a replay check against the seed. The [SQL Arcade workbench](http://127.0.0.1:55483/sql-arcade) puts a SQL editor above a live result table in a disposable read-only sandbox; **Executar ao vivo** runs a SELECT, **Simular rodada** inserts a deterministic game, changed rows are highlighted, and refusals explain what Kyber or PostgreSQL rejected while keeping the SQL in the editor. Limits are 200 rows, 500 ms per query and a 20-minute inactive session that drops its schema and role.
 
 Each `/api/<toy>` endpoint sends a snapshot followed by live changes. Open `curl -N http://127.0.0.1:55483/api/radar` in another terminal and run the stream test again to see the updates. The test changes one seeded value per toy and restores it. Stop curl with Ctrl+C.
 
@@ -44,7 +44,7 @@ docker compose down -v
 
 The probe watches `count` and `sum` on a uniquely named table. Expect `(0, 0)` at subscription and `(1, 42)` after the transaction commits. It waits for the transaction ID, closes the watch and drops its own table. The last command removes the local Compose lab data. Use only a disposable database.
 
-The market, frontier and colony integration tests each create their own temporary database on a separate disposable PostgreSQL 19 + Kyber instance at loopback port `55485`:
+The market, frontier, colony, Arcade and CLI integration tests each create their own temporary database on a separate disposable PostgreSQL 19 + Kyber instance at loopback port `55485`:
 
 ```sh
 docker run --rm -d --name kt-tests -e POSTGRES_PASSWORD=local-demo -e POSTGRES_DB=lab \
@@ -52,10 +52,12 @@ docker run --rm -d --name kt-tests -e POSTGRES_PASSWORD=local-demo -e POSTGRES_D
 mise exec -- node tests/market.mjs
 mise exec -- node tests/fronteiras.mjs
 mise exec -- node tests/formigueiro.mjs
+mise exec -- node tests/arcade.mjs
+mise exec -- node tests/cli.mjs
 docker stop kt-tests
 ```
 
-These tests cover order matching and rollback, RLS visibility and race expansion, and deterministic ticks, feed separation and replay. Start them only after PostgreSQL is accepting connections.
+These tests cover order matching and rollback, RLS visibility and race expansion, deterministic ticks/feed/replay, SQL Arcade sandbox roles/SELECT/refusals/time and row limits/tenant separation/subscription cleanup, and init idempotence plus reset isolation. Start them only after PostgreSQL is accepting connections. The `sql-arcade` legacy API fixture is seeded by the CLI like the other toys; the `/sql-arcade` page creates its own disposable schema and role per session and does not depend on that legacy fixture.
 
 ## Design notes
 

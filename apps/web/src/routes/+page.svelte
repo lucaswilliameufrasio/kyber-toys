@@ -37,11 +37,12 @@
 			ready: true
 		},
 		{
+			href: "/sql-arcade",
 			name: "SQL Arcade",
-			tag: "API SSE",
-			description: "Um placar que se atualiza enquanto as consultas dos jogadores mudam os dados.",
-			fact: "Editor e resultado",
-			ready: false
+			tag: "Ao vivo",
+			description: "Escreva SELECTs em um sandbox descartável e veja o resultado mudar ao vivo, com limites e recusas explicadas.",
+			fact: "Editor e resultado ao vivo",
+			ready: true
 		}
 	];
 </script>
@@ -52,7 +53,7 @@
 		<h1>SQL ao vivo, um brinquedo de cada vez.</h1>
 		<p class="sub">
 			Cinco experimentos independentes para entender resultados que se atualizam sem pedir de novo.
-			Quatro telas estão prontas; o SQL Arcade já expõe seu stream ao vivo.
+			Todas as cinco telas estão prontas para explorar localmente.
 		</p>
 	</section>
 

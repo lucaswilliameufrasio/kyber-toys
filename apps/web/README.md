@@ -1,19 +1,19 @@
 # Kyber Toys web app
 
 SvelteKit app (Node adapter) with typed Server-Sent Events for five toy datasets
-and four working pages: **Radar**, **Pregão**, **Fronteiras** and **Formigueiro**.
-**SQL Arcade** exposes its API stream only. Kyber live queries run on the server
-with `kybersql@0.1.1`.
+and five working pages: **Radar**, **Pregão**, **Fronteiras**, **Formigueiro** and
+**SQL Arcade**. Kyber live queries run on the server with `kybersql@0.1.1`.
 
 ## Pages
 
 | Route | Composition |
 | --- | --- |
-| `/` | Index linking the four pages and marking the remaining API |
+| `/` | Index linking the five pages |
 | `/radar` | Agent-lane timeline with file blocks, conflict list, selected-file readout, a **Mover Lin** action and SQL panel |
 | `/pregao` | Trading terminal: 1/5/15-minute candles, order-book ladder, limit-order ticket, trade tape, depth and volume panels |
 | `/fronteiras` | Live stage map with terrain tiles, RLS-filtered role view, legal neutral neighbors, fixed inspector, ranking and viewport switch |
 | `/formigueiro` | Live stage settlement with resident nodes, trade routes, derived totals, separate event feed, tick controls and replay check |
+| `/sql-arcade` | Workbench editor above a live tabular result, with change highlighting, explained refusals and session controls |
 
 The pages are built with small custom Svelte components over the graphite tokens in
 `src/app.css`; there is no UI kit or external font. `src/lib/live.svelte.ts` wraps
@@ -22,9 +22,13 @@ reports connection status, retries after an interruption, and can switch endpoin
 query parameters when Fronteiras changes role or viewport. Pregão reloads its
 accounts, trades and candles from `GET /api/pregao/orders` after live book changes
 and after an order submission. Formigueiro reloads its append-only feed from
-`GET /api/formigueiro/feed` after live changes and tick submissions. The chosen
-compositions and the truthful limits of the fixture data are recorded in
-[visual directions](../../docs/visual-directions.md).
+`GET /api/formigueiro/feed` after live changes and tick submissions. SQL Arcade
+uses its own EventSource with `streamId`, keeps the editor text on refusal,
+highlights new or changed rows between deliveries, and deletes its disposable
+session on navigation/pagehide when the browser permits. The chosen compositions
+and the truthful limits of the fixture data are recorded in
+[visual directions](../../docs/visual-directions.md). See also the
+[reproducible five-toy tour](../../docs/tour.md).
 
 ## Endpoints
 
@@ -36,7 +40,7 @@ Each toy has its own schema and one `GET` route returning an SSE stream:
 | Pregão | `/api/pregao` | `toys_pregao.orders` | Open orders grouped by side and price |
 | Fronteiras | `/api/fronteiras` | `toys_fronteiras.tiles` | Tiles in a viewport, filtered by role RLS |
 | Formigueiro | `/api/formigueiro` | `toys_formigueiro.world`, `residents`, `trades`, `events` | Residents with tick, seed, food, coins and trade aggregates |
-| SQL Arcade | `/api/sql-arcade` | `toys_sql_arcade.scores` | Leaderboard totals, runs and best level |
+| SQL Arcade (legacy stream) | `/api/sql-arcade` | `toys_sql_arcade.scores` | Leaderboard totals, runs and best level |
 
 Pregão also stores `toys_pregao.accounts`, `trades` and `candles`. `candles` holds
 60 seeded one-minute bars for a simulated session; each fill updates the latest
@@ -66,6 +70,43 @@ accepts `{"ticks":1}` through `10` (default `1`) under an advisory transaction l
 resident and buyer names); `POST /api/formigueiro/replay` replays the world seed
 from the initial fixture to the current tick and compares each final resident
 balance with the database. Replay supports 0–1000 ticks since the seed.
+
+SQL Arcade sessions are disposable sandboxes (`src/lib/server/arcade.ts`), separate
+from the legacy `toys_sql_arcade.scores` stream:
+
+- `POST /api/sql-arcade/sessions` creates a random schema `arcade_<id>` and a NOLOGIN
+  role `sql_arcade_<id>`, seeds `players(1..3)` and `scores`, and grants only
+  `USAGE` plus `SELECT`. The role gets `search_path` on its schema and per-role
+  limits (`statement_timeout = 500ms`, `lock_timeout = 200ms`,
+  `kyber.rerun_timeout = 500ms`). It returns `sessionId`, `expiresAt`, `limits` and
+  `tables`. At most 24 sessions are active; each expires after 20 minutes of
+  inactivity and a periodic sweep drops expired schemas and roles. The demo
+  PostgreSQL superuser is required for session roles and DDL.
+- `POST /api/sql-arcade/sessions/<id>/queries` with `{"sql":"select ..."}` accepts
+  one read-only SELECT/WITH/TABLE/VALUES statement up to 2000 chars, strips a
+  trailing semicolon, and wraps it as
+  `select * from (<sql>) as sandbox_result limit 201` for the live watch. Success
+  returns `{streamId, columns, rows, rowCount, limits}`. A new query replaces the
+  session's previous stream. Invalid/unsupported input returns `400`, an initial
+  timeout `408`, a result above 200 rows `413` with `RESULT_TOO_LARGE`, and live
+  refusals such as `now()`/`random()` `422` with `KYBER_REFUSED`. Errors are
+  `{error, code, explanation}`; explanations also cover syntax errors, missing
+  tables/columns, permission denied and timeout.
+- `GET /api/sql-arcade/streams/<streamId>` is the SSE stream: `snapshot` then
+  `change` payloads contain `{type, toy:"sql-arcade", data, columns, rowCount,
+  txids, resynced}`. A live failure or rerun above the row limit emits
+  `{type:"error", toy:"sql-arcade", code, error, explanation}` and closes. The first
+  connection must arrive within 10 seconds; disconnect or abort closes the live
+  handle, removes the stream and releases its Kyber subscription. If a rerun
+  produces more than 200 rows, the stream emits `RESULT_TOO_LARGE` and closes.
+- `POST /api/sql-arcade/sessions/<id>/simulate` inserts one deterministic next game
+  into that session's `scores` under an advisory transaction lock and returns
+  `201 {game}` so open SELECTs update live.
+- `DELETE /api/sql-arcade/sessions/<id>` is idempotent; it closes active streams,
+  drops the sandbox schema cascade and drops the role. The workbench calls it on
+  **Nova sessão**, client navigation and `pagehide` (JSON content-type avoids
+  SvelteKit's CSRF form guard). The periodic sweep is the fallback if the browser
+  disappears.
 
 A separate `GET /api/health` route checks `SELECT kyber.version()` and returns
 `{"status":"ready"}` or `503 {"status":"unavailable"}` for Compose readiness checks.
@@ -161,7 +202,7 @@ password `local-demo`, database `lab`); set `DATABASE_URL` to override it. No
 ```sh
 mise exec -- npm ci
 mise exec -- npm run seed -- all         # optional sample data
-mise exec -- npm run dev                 # http://localhost:5173/ (four pages plus SQL Arcade API)
+mise exec -- npm run dev                 # http://localhost:5173/ (five pages)
 mise exec -- npm run check               # svelte-kit sync + svelte-check
 mise exec -- npm run build               # outputs apps/web/build (Node adapter)
 PORT=3000 HOST=127.0.0.1 mise exec -- node apps/web/build
@@ -170,10 +211,13 @@ mise exec -- npm run typecheck           # probe typecheck
 
 Integration tests create temporary databases on a disposable PostgreSQL 19 +
 Kyber instance at port `55485`: `mise exec -- node tests/market.mjs`,
-`tests/fronteiras.mjs` and `tests/formigueiro.mjs`. The tests cover RLS visibility
-and hidden edits, race expansion, deterministic ticks, feed separation and replay,
-plus the market matching/rollback suite. The stream smoke test against the Compose
-lab is `mise exec -- node tests/streams.mjs`.
+`tests/fronteiras.mjs`, `tests/formigueiro.mjs`, `tests/arcade.mjs` and
+`tests/cli.mjs`. They cover order matching/rollback, RLS visibility and race
+expansion, deterministic ticks/replay, SQL Arcade sandbox roles/SELECT/refusals/
+row and time limits/tenant separation/subscription cleanup, and CLI init
+idempotence plus reset isolation. The stream smoke test against the Compose lab is
+`mise exec -- node tests/streams.mjs`. The reproducible tour is documented in
+[docs/tour.md](../../docs/tour.md).
 
 From `apps/web` the same scripts are `npm run dev`, `npm run build`,
 `npm run check`, `npm run seed -- radar`, `npm run reset -- radar`. The root

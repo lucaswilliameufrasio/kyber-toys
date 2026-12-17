@@ -9,7 +9,7 @@
 		{ href: "/pregao", label: "Pregão", ready: true },
 		{ href: "/fronteiras", label: "Fronteiras", ready: true },
 		{ href: "/formigueiro", label: "Formigueiro", ready: true },
-		{ href: "/api/sql-arcade", label: "SQL Arcade", ready: false }
+		{ href: "/sql-arcade", label: "SQL Arcade", ready: true }
 	];
 </script>
 

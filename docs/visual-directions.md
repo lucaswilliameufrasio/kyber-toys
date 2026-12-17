@@ -132,3 +132,29 @@ ticks updating derived totals and feed, and replay matching final balances.
 Automated suites cover RLS hidden snapshots/edits, race expansion and rank,
 deterministic pure replay, invalid tick counts, feed separation, concurrent step
 serialization, and the existing market/stream checks.
+
+## SQL Arcade · T1 workbench implementation
+
+The owner selected **T1 · Workbench** for SQL Arcade. The earlier
+[DBeaver SQL editor reference](https://dbeaver.com/docs/dbeaver/images/ug/SQL-Editor.png)
+was kept as the composition reference: a dark monospace editor above a tabular result,
+roughly half the working height each, with one compact toolbar instead of peripheral
+side panels. The implementation reuses the same graphite tokens, so metadata and errors
+stay in the same visual language as the four other toys.
+
+The editor card contains a resizable textarea, a small example selector, **Simular
+rodada** and the primary **Executar ao vivo** action (Ctrl/⌘+Enter also runs). The
+result card below keeps a status line, row count and a scrollable table; new or changed
+rows between deliveries are tinted teal with a left bar, and a summary line names how
+many rows changed. A refusal occupies the result area instead of replacing the editor:
+the code, title, plain-language explanation, expandable raw server message and a note
+that the SQL was preserved are shown together. A 0-row result still says the query is
+accepted and live. On mobile the same single column stacks actions and keeps the table
+inside its own horizontal scroller, with no page-level overflow.
+
+The chosen limits are visible in the footer and notes: 200 rows, 500 ms per query and
+20 minutes of inactivity for a disposable session. The page was checked at 1440 px and
+390 px: initial session, aggregate result, **Simular rodada** changing one row,
+`select now()` refusal with preserved SQL, recovery with another example, **Nova
+sessão**, navigation cleanup, and subscription release. The automated Arcade suite
+checks the backend limits, tenant separation and cleanup independently.
